@@ -1,162 +1,149 @@
 # RISC-V CPU Simulator
 
-A complete, single-cycle RISC-V (RV32I) CPU simulator written in C, featuring full instruction decode, datapath execution, register file management, memory-mapped I/O, and a 1KiB direct-mapped cache with hit/miss tracking.
+A single cycle RV32I CPU simulator in C. It does the full fetch/decode/execute loop, has a 32 entry register file, 64 KiB of main memory, and a small direct mapped L1 cache that tracks its own hit and miss rate.
 
-## Features
+I wrote this for my computer architecture coursework and then kept polishing it because it's a nice way to keep my low level C and ISA decoding sharp.
 
-- **Full RV32I Instruction Support**: Implements all base integer instructions including R-type, I-type, S-type, B-type, U-type, and J-type instructions
-- **Single-Cycle Execution**: Simplified datapath with fetch-decode-execute loop
-- **1KiB Direct-Mapped Cache**: 16 cache lines × 64 bytes with write-through policy
-- **Register File**: 32 general-purpose registers (x0-x31) with x0 enforced as zero
-- **Memory Subsystem**: 64KB flat address space with byte/halfword/word access
-- **I/O Support**: ECALL-based system calls for printing and halting
-- **Comprehensive Testing**: Multiple test programs validating correctness
+## What it does
 
-## Build Instructions
+* Implements every base RV32I instruction (R, I, S, B, U, J types plus ECALL)
+* Runs one instruction per cycle through a simple datapath
+* Has a 1 KiB direct mapped cache (16 lines of 64 bytes, write through)
+* 64 KiB flat memory with byte, halfword, and word access
+* ECALL based syscalls for print and halt
+* Reports cycle count, instruction count, and cache hit rate after each program
 
-### Standard Build
+## Building it
+
+Normal build:
+
 ```bash
 make
 ./simulator
 ```
 
-### With Memory Debugging (AddressSanitizer + UndefinedBehaviorSanitizer)
+If you want sanitizers on (handy when you're debugging weird memory bugs):
+
 ```bash
 make asan
 ./simulator_asan
 ```
 
-### Clean Build Artifacts
+And to clean up:
+
 ```bash
 make clean
 ```
 
-## Architecture Overview
+## How the pieces fit together
 
 ```
 ┌─────────────────────────────────────────────────────┐
-│                    CPU                               │
+│                    CPU                              │
 │  ┌──────────────────────────────────────────────┐   │
-│  │  Register File (32 × 32-bit)                │   │
-│  │  PC (Program Counter), Cycle Counter         │   │
+│  │  Register File (32 x 32 bit)                 │   │
+│  │  PC (program counter), cycle counter         │   │
 │  └──────────────────────────────────────────────┘   │
-│                      │                               │
-│              Fetch-Decode-Execute Loop               │
+│                      │                              │
+│              Fetch / decode / execute loop          │
 └─────────────────────────────────────────────────────┘
            │              │              │
            ▼              ▼              ▼
       ┌─────────────────────────────────────────┐
-      │         Memory Subsystem                 │
+      │         Memory subsystem                │
       │  ┌──────────────────────────────────┐   │
-      │  │  L1 Cache (1KiB, Direct-Mapped)  │   │
-      │  │  16 Lines × 64 Bytes             │   │
+      │  │  L1 cache (1 KiB, direct mapped) │   │
+      │  │  16 lines x 64 bytes             │   │
       │  └──────────────────────────────────┘   │
-      │                 │                        │
-      │                 ▼                        │
+      │                 │                       │
+      │                 ▼                       │
       │  ┌──────────────────────────────────┐   │
-      │  │  Main Memory (64 KiB)            │   │
-      │  │  0x0000 - 0xFFFF                 │   │
+      │  │  Main memory (64 KiB)            │   │
+      │  │  0x0000 to 0xFFFF                │   │
       │  └──────────────────────────────────┘   │
       └─────────────────────────────────────────┘
 ```
 
-## Component Details
+## What's in each file
 
-### CPU (src/cpu.h, cpu.c)
-- Maintains 32 32-bit general-purpose registers
-- Program counter for instruction sequencing
-- Cycle and instruction counters for performance metrics
-- Main execution loop: fetch → decode → execute
+### CPU (`src/cpu.h`, `src/cpu.c`)
 
-### Instruction Decoder (src/decode.h, decode.c)
-Supports all RV32I instruction formats:
+Holds the 32 general purpose registers, the program counter, and a couple of counters for cycles and retired instructions. The main loop just calls fetch, then decode, then execute, until the program halts.
 
-- **R-type**: ADD, SUB, SLL, SLT, SLTU, XOR, SRL, SRA, OR, AND
-- **I-type**: ADDI, SLTI, SLTIU, XORI, ORI, ANDI, SLLI, SRLI, SRAI, LB, LH, LW, LBU, LHU, JALR
-- **S-type**: SB, SH, SW
-- **B-type**: BEQ, BNE, BLT, BGE, BLTU, BGEU
-- **U-type**: LUI, AUIPC
-- **J-type**: JAL
-- **System**: ECALL
+### Decoder (`src/decode.h`, `src/decode.c`)
 
-### Execution Engine (src/execute.h, execute.c)
-Implements single-cycle execution for all instruction types:
-- Arithmetic and logic operations
-- Load/store with cache integration
-- Branch resolution
-- Jump and link operations
-- System calls (print, halt)
+Recognizes every RV32I format:
 
-### Memory Subsystem (src/memory.h, memory.c)
-- 64KiB flat address space
-- Byte, halfword, and word access
-- Little-endian byte order
-- Program loading at specified addresses
+* **R type:** ADD, SUB, SLL, SLT, SLTU, XOR, SRL, SRA, OR, AND
+* **I type:** ADDI, SLTI, SLTIU, XORI, ORI, ANDI, SLLI, SRLI, SRAI, LB, LH, LW, LBU, LHU, JALR
+* **S type:** SB, SH, SW
+* **B type:** BEQ, BNE, BLT, BGE, BLTU, BGEU
+* **U type:** LUI, AUIPC
+* **J type:** JAL
+* **System:** ECALL
 
-### Cache (src/cache.h, cache.c)
-- 1KiB direct-mapped organization
-- 16 cache lines, 64 bytes per line
-- Cache index: bits [9:6] of address
-- Cache tag: bits [25:10] of address
-- Line offset: bits [5:0] of address
-- Write-through policy for consistency
-- Hit/miss statistics tracking
+### Execute (`src/execute.h`, `src/execute.c`)
 
-## System Calls (ECALL)
+The actual semantics. ALU ops, loads and stores that go through the cache, branches, jumps, and the two syscalls.
 
-| a7 (x17) | Function | Arguments | Effect |
-|----------|----------|-----------|--------|
-| 1        | Print    | a0 (x10) = value | Prints 32-bit signed integer |
-| 10       | Exit     | —         | Halts CPU execution |
+### Memory (`src/memory.h`, `src/memory.c`)
 
-## Test Programs
+64 KiB of flat little endian memory with bounds checks, plus a loader for putting programs at a given address.
 
-The simulator includes four pre-compiled test programs:
+### Cache (`src/cache.h`, `src/cache.c`)
 
-1. **Fibonacci(10)**: Computes F(10) = 55 using iteration
-2. **Sum 1 to 100**: Accumulates 1+2+...+100 = 5050
-3. **Factorial(5)**: Computes 5! ≈ 120 (approximation using add)
-4. **Arithmetic**: Tests basic ADD, SUB, shift operations
+16 lines of 64 bytes, direct mapped, write through. Address layout is:
 
-Each test program runs independently, printing its result and cache statistics.
+* offset = bits [5:0]
+* index = bits [9:6]
+* tag = bits [25:10]
 
-## Technical Highlights
+It tracks hits and misses so the simulator can print a hit rate at the end of each program.
 
-### Memory Safety
-- Built with `-Wall -Wextra -std=c11` for strict C11 compliance
-- AddressSanitizer and UndefinedBehaviorSanitizer available for debugging
-- Bounds checking on memory and cache operations
+## System calls
 
-### Performance Metrics
-- Tracks total cycles and instructions executed
-- Reports cache hit/miss rates per program
-- Useful for understanding memory hierarchy behavior
+| a7 (x17) | What it does | Arguments |
+|---|---|---|
+| 1 | Print a 32 bit signed integer | a0 (x10) holds the value |
+| 10 | Halt the CPU | none |
 
-### Instruction Encoding
-Full support for RISC-V standard instruction encoding with proper:
-- Immediate value sign-extension
-- Register field extraction
-- Funct3 and Funct7 decoding
-- Branch offset computation (B and J types)
+## Test programs
 
-## File Structure
+Four short programs ship with the simulator:
+
+1. Fibonacci(10), expecting 55
+2. Sum 1 to 100, expecting 5050
+3. Factorial of 5, around 120 (it uses repeated addition)
+4. A basic arithmetic test for ADD, SUB, and the shifts
+
+Each one runs on its own and prints both the result and the cache stats.
+
+## Things worth pointing out
+
+**Memory safety.** Compiled with `-Wall -Wextra -std=c11`. AddressSanitizer and UBSan builds are one make target away, which caught a couple of off by one bugs early on.
+
+**Performance counters.** Every run prints cycles, instructions, and cache hit rate. It's a nice way to see how loop heavy programs hammer the cache vs. straight line code.
+
+**Encoding details.** Sign extension on immediates, register field extraction, funct3 and funct7 decoding, and the slightly fiddly B and J type offset reconstruction are all in `decode.c`.
+
+## Layout
 
 ```
 risc-v-simulator/
 ├── src/
-│   ├── main.c          # Entry point, test runner
-│   ├── cpu.c / cpu.h   # CPU state and execution loop
-│   ├── decode.c / decode.h  # Instruction decoder
-│   ├── execute.c / execute.h # Execution engine
-│   ├── memory.c / memory.h  # 64KB memory subsystem
-│   └── cache.c / cache.h    # 1KiB direct-mapped cache
+│   ├── main.c          # Entry point, runs the test programs
+│   ├── cpu.c / cpu.h
+│   ├── decode.c / decode.h
+│   ├── execute.c / execute.h
+│   ├── memory.c / memory.h
+│   └── cache.c / cache.h
 ├── tests/
-│   └── test_programs.h  # Pre-compiled test programs
+│   └── test_programs.h  # Pre assembled test programs
 ├── Makefile
 └── README.md
 ```
 
-## Example Usage
+## What a run looks like
 
 ```bash
 $ make clean && make
@@ -176,22 +163,17 @@ Actual output: 55
 ...
 ```
 
-## Future Enhancements
+## Stuff I might add later
 
-Possible extensions to this simulator:
-- Multi-cycle execution with pipeline stages
-- Larger, more sophisticated cache hierarchies (set-associative, LRU)
-- More system calls for I/O
-- RV32M (multiplication/division) extension
-- RV32F (floating-point) extension
-- Debugging interface (breakpoints, step execution)
-- Performance profiling per instruction type
+* Pipelined execution with hazard detection
+* A bigger, set associative cache with LRU
+* More syscalls so it can do real I/O
+* RV32M (multiply/divide)
+* RV32F (floating point)
+* A small debugger: breakpoints and single step
+* Per instruction profiling
 
 ## References
 
-- [RISC-V Instruction Set Manual](https://riscv.org/technical/specifications/)
-- [RV32I Base Integer Instruction Set](https://riscv.org/wp-content/uploads/2017/05/riscv-spec-v2.2.pdf)
-
----
-
-**Author Note**: This simulator demonstrates comprehensive understanding of CPU design, memory hierarchies, instruction encoding, and systems-level C programming. It serves as an excellent foundation for learning computer architecture and implementing more complex CPU features.
+* [RISC-V spec landing page](https://riscv.org/technical/specifications/)
+* [RV32I base ISA PDF](https://riscv.org/wp-content/uploads/2017/05/riscv-spec-v2.2.pdf)
