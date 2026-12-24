@@ -3,3 +3,6 @@ simulator_asan
 *.o
 *.d
 .DS_Store
+
+# macOS debug symbols from sanitizer builds
+*.dSYM/
