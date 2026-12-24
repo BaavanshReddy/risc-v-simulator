@@ -1,3 +1,4 @@
+#include <inttypes.h>
 #include "cache.h"
 #include "memory.h"
 #include <stdio.h>
@@ -75,8 +76,8 @@ void cache_print_stats(Cache *cache) {
     uint64_t total = cache->hits + cache->misses;
     double hit_rate = total > 0 ? (double)cache->hits / total * 100.0 : 0.0;
     printf("=== Cache Statistics ===\n");
-    printf("Hits:      %lu\n", cache->hits);
-    printf("Misses:    %lu\n", cache->misses);
-    printf("Total:     %lu\n", total);
+    printf("Hits:      %" PRIu64 "\n", cache->hits);
+    printf("Misses:    %" PRIu64 "\n", cache->misses);
+    printf("Total:     %" PRIu64 "\n", total);
     printf("Hit Rate:  %.2f%%\n", hit_rate);
 }

@@ -1,3 +1,4 @@
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "cpu.h"
@@ -8,7 +9,7 @@
 int main(void) {
     printf("=== RISC-V CPU Simulator ===\n\n");
 
-    // Run each test program
+    size_t failures = 0;
     for (size_t i = 0; i < NUM_TESTS; i++) {
         TestProgram *test = &test_programs[i];
 
@@ -34,9 +35,15 @@ int main(void) {
 
         printf("\n");
 
-        // Print statistics
-        printf("  Cycles: %lu, Instructions: %lu\n", cpu.cycles, cpu.instructions);
-        printf("  Cache Hits: %lu, Misses: %lu\n", cache.hits, cache.misses);
+        // These fixtures are straight-line programs ending with a halt.
+        if (cpu.instructions != test->size || cpu.regs[17] != 10 ||
+            (int32_t)cpu.regs[10] != test->expected_output || cpu.regs[0] != 0) {
+            fprintf(stderr, "FAILED: %s (result or termination mismatch)\n", test->name);
+            failures++;
+        }
+
+        printf("  Cycles: %" PRIu64 ", Instructions: %" PRIu64 "\n", cpu.cycles, cpu.instructions);
+        printf("  Cache Hits: %" PRIu64 ", Misses: %" PRIu64 "\n", cache.hits, cache.misses);
 
         if (cache.hits + cache.misses > 0) {
             double hit_rate = (double)cache.hits / (cache.hits + cache.misses) * 100.0;
@@ -48,5 +55,5 @@ int main(void) {
 
     printf("=== All Tests Complete ===\n");
 
-    return EXIT_SUCCESS;
+    return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

@@ -11,6 +11,8 @@ static uint32_t simple_test[] = {
     0x02A00513,  // addi x10, x0, 42      # a0 = 42
     0x00100893,  // addi x17, x0, 1       # a7 = 1 (print syscall)
     0x00000073,  // ecall                 # print a0
+    0x00A00893,  // addi a7, zero, 10
+    0x00000073,  // ecall: halt
 };
 
 // Test 2: Simple addition - print 50 + 92 = 142
@@ -22,6 +24,8 @@ static uint32_t add_test[] = {
     0x00B50533,  // add x10, x10, x11     # a0 = 50 + 92 = 142
     0x00100893,  // addi x17, x0, 1       # a7 = 1
     0x00000073,  // ecall
+    0x00A00893,  // addi a7, zero, 10
+    0x00000073,  // ecall: halt
 };
 
 // Test 3: Shift left - 10 << 2 = 40, then add 15 = 55
@@ -33,6 +37,8 @@ static uint32_t shift_test[] = {
     0x00F50513,  // addi x10, x10, 15     # a0 = 40 + 15 = 55
     0x00100893,  // addi x17, x0, 1       # a7 = 1
     0x00000073,  // ecall
+    0x00A00893,  // addi a7, zero, 10
+    0x00000073,  // ecall: halt
 };
 
 // Test 4: Subtraction - print 200 - 75 = 125
@@ -44,6 +50,8 @@ static uint32_t sub_test[] = {
     0x40B50533,  // sub x10, x10, x11     # a0 = 200 - 75 = 125
     0x00100893,  // addi x17, x0, 1       # a7 = 1
     0x00000073,  // ecall
+    0x00A00893,  // addi a7, zero, 10
+    0x00000073,  // ecall: halt
 };
 
 typedef struct {
